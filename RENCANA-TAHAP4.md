@@ -63,7 +63,7 @@ server/
 │  │  ├─ PengajuanService.ts    (4.4b)
 │  │  ├─ ApprovalService.ts     (4.3)
 │  │  ├─ CancellationService.ts (4.3b/4.3c)
-│  │  └─ QuotaService.ts        (4.4)
+│  │  └─ QuotaService.ts        (4.4/4.4b)
 │  ├─ policies/
 │  │  ├─ PengajuanPolicy.ts     (4.6)
 │  │  └─ DosenPolicy.ts         (4.6)
@@ -89,13 +89,14 @@ server/
 │  ├─ routes/
 │  │  ├─ index.ts               (4.4)
 │  │  ├─ auth.ts                (4.6)
-│  │  ├─ dosens.ts              (4.4)
+│  │  ├─ dosens.ts              (4.4/4.4b)
 │  │  ├─ pengajuans.ts          (4.4b)
 │  │  └─ pembimbings.ts         (4.4)
 │  └─ lib/pagination.ts         (4.4)
 └─ tests/integration/
    ├─ helpers/db.ts             (6.5)
    ├─ helpers/server.ts         (6.5)
+   ├─ helpers/naive-approval.ts (6.1; kontrol negatif, test-only)
    └─ *.test.ts                 (6.1–6.5)
 ```
 
@@ -341,10 +342,17 @@ Kaprodi (4.3c):
 
 - Reset data domain di `gradpath` (bukan `gradpath_test` saat test): truncate
   dengan urutan FK terbalik atau hapus per tabel.
-- Membuat 1 Kaprodi, 4 Dosen (kuota 5), 4 Mahasiswa, beberapa pengajuan:
-  - Dosen A: `terisi = 4` + 1 slot (bahan E-01).
-  - Satu pengajuan disetujui lengkap dengan pembimbing.
-  - Satu pengajuan ditolak, satu dibatalkan.
+- Membuat 1 Kaprodi, 4 Dosen (kuota 5), dan **minimal 7 Mahasiswa (M1–M7)
+  untuk Dosen A**, agar fixture E-01 selalu lengkap:
+  - **4 pembimbing aktif** (`terisi = 4`): M1–M4 masing-masing memiliki
+    pengajuan `disetujui` kepada Dosen A beserta baris `pembimbings` aktif.
+  - **3 pengajuan `diajukan`**: M5–M7 mengajukan kepada Dosen A; ketiganya
+    menjadi bahan skenario E-01 (sisa 1 slot, tiga persetujuan bersamaan).
+  - Tambahan riwayat di luar Dosen A: satu pengajuan ditolak dan satu
+    dibatalkan, agar label status lain ikut terwakili tanpa mengubah
+    `terisi` Dosen A.
+- Seeder wajib menjaga konsistensi: `terisi` Dosen A = jumlah pembimbing
+  aktif = 4, dan jumlah mahasiswa yang terkait Dosen A minimal 7.
 - Password demo **tidak ditulis di kode**. Wajib dari env
   `SEED_DEFAULT_PASSWORD`; seeder menolak jalan jika kosong.
 - Tambahkan variabel itu ke `.env.example` tanpa nilai dan ke schema env.
@@ -381,6 +389,7 @@ Serializer mengembalikan `id` angka, waktu ISO 8601, dan tidak pernah
 | `POST /api/pengajuans/{id}/tolak` | `ApprovalService.tolak` | `alasan` wajib | 200 |
 | `POST /api/pengajuans/{id}/batalkan` | `CancellationService.batalkanOlehMahasiswa` | `alasan` opsional | 200 |
 | `POST /api/pengajuans/{id}/batalkan-persetujuan` | `CancellationService.batalkanOlehKaprodi` | `alasan` wajib | 200 |
+| `PATCH /api/dosens/{id}/kuota` | `QuotaService.updateKuota` | `kuota` bilangan bulat 0–255; hanya Kaprodi | 200 |
 
 `PengajuanService.create`:
 
@@ -390,6 +399,22 @@ Serializer mengembalikan `id` angka, waktu ISO 8601, dan tidak pernah
 - Duplikat `pengajuans_mahasiswa_aktif_unique` (1062) → 409
   `PENGAJUAN_AKTIF_SUDAH_ADA`.
 - Kuota penuh **tidak** menghalangi pembuatan (BR-04).
+
+`QuotaService.updateKuota` (RULES.md §2.4):
+
+1. Otorisasi: hanya Kaprodi (`DosenPolicy.canEditKuota`); peran lain 403.
+2. Validasi bentuk `kuota` (bilangan bulat, tidak negatif) sebelum transaksi
+   → 422 jika gagal.
+3. Buka transaksi (`withTransaction`) dan **kunci baris dosen** dengan
+   `lockById` (`SELECT ... FOR UPDATE`) → 404 jika dosen tidak ada.
+4. Baca ulang `terisi` **setelah** kunci diperoleh; jangan memakai nilai yang
+   dibaca sebelum transaksi.
+5. Jika `kuota` baru **lebih kecil dari `terisi`** → rollback dan 409
+   `KUOTA_DI_BAWAH_TERISI`, sertakan nilai `terisi` saat ini.
+6. `updateKuota` tanpa syarat tambahan (nilai sudah aman karena baris terkunci),
+   `affectedRows` harus 1, lalu commit.
+7. Jangan mengunci pengajuan/pembimbing dan jangan menghitung kuota di
+   JavaScript. Response memuat `kuota`, `terisi`, dan `sisa_kuota` terbaru.
 
 ---
 
@@ -481,8 +506,13 @@ keamanan eksplisit).
 - Guard: `SELECT DATABASE()` harus `gradpath_test`, jika tidak → gagal keras.
 - `resetDatabase()`: truncate semua tabel domain dengan FK checks dimatikan
   sementara, lalu reset `AUTO_INCREMENT`.
-- Fixture: kaprodi, dosen A (kuota 5, terisi 4), dosen B, mahasiswa M1–M3,
-  pengajuan `diajukan`.
+- Fixture minimum untuk E-01: kaprodi, dosen A (kuota 5, terisi 4), dosen B,
+  dan **minimal 7 mahasiswa (M1–M7)**:
+  - M1–M4: pengajuan `disetujui` kepada dosen A + baris `pembimbings` aktif,
+    sehingga `terisi` dosen A = 4.
+  - M5–M7: pengajuan `diajukan` kepada dosen A (tiga request E-01).
+  - Fixture wajib memverifikasi `count(pembimbings aktif) = terisi = 4` dan
+    jumlah pengajuan `diajukan` untuk dosen A = 3 sebelum test dimulai.
 
 ### 10.2 `tests/integration/helpers/server.ts`
 
@@ -507,10 +537,59 @@ keamanan eksplisit).
 | `rollback.test.ts` | E-04: paksa gagal setelah increment, assert `terisi`/status/pembimbing utuh |
 | `constraint.test.ts` | 1062 pengajuan aktif, 1062 pembimbing aktif, 3819 CHECK |
 | `concurrency-e01.test.ts` | sisa 1 slot, 3 persetujuan paralel → 1 sukses, 2×409, `terisi` 5, 5 pembimbing |
+| `concurrency-e01-naif.test.ts` | kontrol negatif: versi naif menghasilkan > 5 pembimbing aktif; lihat §10.4 |
 | `concurrency-e07.test.ts` | setujui–setujui, setujui–tolak, tolak–setujui, tolak–tolak; satu pemenang, pihak kedua 409 |
 | `concurrency-cancel.test.ts` | setujui vs batal Kaprodi; tanpa deadlock permanen |
 
 Setiap test memeriksa **respons HTTP dan state database** lewat query langsung.
+
+### 10.4 Kontrol negatif E-01 — versi naif khusus test
+
+Tujuan: membuktikan test E-01 benar-benar menangkap race condition, bukan lulus
+karena kebetulan. Kontrol negatif sengaja memakai pola yang **dilarang**
+`RULES.md` §3 dan hanya boleh ada di jalur test.
+
+Lokasi dan isolasi:
+
+- File: `tests/integration/helpers/naive-approval.ts` dan test
+  `tests/integration/concurrency-e01-naif.test.ts`.
+- Modul naif **tidak boleh diimpor** oleh apa pun di `src/`, tidak dipasang ke
+  route, dan tidak diekspor dari `app.ts`/`routes/`. Tambahkan assert statis
+  (mis. membaca isi `src/**/*.ts`) bahwa tidak ada import ke modul ini.
+- Kontrol negatif hanya boleh dijalankan terhadap `gradpath_test` dengan guard
+  `SELECT DATABASE()` yang sama.
+
+Bentuk versi naif (dua fase eksplisit, tanpa kunci, tanpa syarat):
+
+1. **Fase baca+hitung** `bacaDanHitungNaif(pengajuanId)`:
+   - `SELECT terisi, kuota FROM dosens WHERE id = ?` (biasa, bukan `FOR UPDATE`).
+   - `SELECT status FROM pengajuans WHERE id = ?`.
+   - Hitung `terisi + 1` **di JavaScript**; kembalikan rencana tulis.
+2. **Fase simpan** `simpanNaif(rencana)`:
+   - `UPDATE dosens SET terisi = ? WHERE id = ?` **tanpa** `WHERE terisi < kuota`.
+   - `UPDATE pengajuans SET status = 'disetujui' ...`.
+   - `INSERT INTO pembimbings` aktif, tanpa transaksi bersama dan tanpa
+     `affectedRows` check.
+
+Urutan test:
+
+1. Siapkan fixture §10.1 (dosen A `terisi` 4, M5–M7 `diajukan`).
+2. Jalankan fase baca+hitung untuk **ketiga** pengajuan dengan `Promise.all`,
+   tunggu semuanya selesai. Dengan demikian ketiganya membaca `terisi = 4`
+   sebelum ada satu pun yang menulis.
+3. Baru jalankan fase simpan untuk ketiganya (`Promise.all`).
+4. Assert pembuktian bug:
+   - jumlah pembimbing aktif dosen A **lebih besar dari 5** (harapan 7),
+   - `terisi` bisa tetap 5 karena lost update, sehingga kolom `terisi` tidak
+     lagi sama dengan jumlah pembimbing aktif.
+5. Assert pembanding: jalankan ulang fixture yang sama pada endpoint
+   `POST /api/pengajuans/{id}/setujui` (versi benar) dan pastikan hasilnya
+   tepat 1 sukses, 2×409, 5 pembimbing. Ini menunjukkan perbedaan versi naif
+   dan versi terkunci.
+
+Kontrol negatif **tidak** dipakai sebagai jalur aplikasi, tidak boleh
+diaktifkan lewat env/feature flag, dan tidak dijalankan terhadap database
+aplikasi nyata.
 
 ---
 

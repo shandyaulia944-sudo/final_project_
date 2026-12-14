@@ -456,14 +456,13 @@ Status kriteria:
 
 ## 11. Di Luar Cakupan
 
-1. Antarmuka klien dan REST API (dikerjakan Tahap 4–5).
-2. Notifikasi email, WhatsApp, atau push.
-3. Pemindaian virus untuk dokumen proposal.
-4. Multi-program studi dan multi-kampus.
-5. Peran admin terpisah.
-6. Penjadwalan sidang, penilaian, dan bimbingan harian.
-7. Riwayat audit lengkap setiap perubahan kuota.
-8. Pengelolaan periode akademik berganda; versi ini mengasumsikan satu
+1. Notifikasi email, WhatsApp, atau push.
+2. Pemindaian virus untuk dokumen proposal.
+3. Multi-program studi dan multi-kampus.
+4. Peran admin terpisah.
+5. Penjadwalan sidang, penilaian, dan bimbingan harian.
+6. Riwayat audit lengkap setiap perubahan kuota.
+7. Pengelolaan periode akademik berganda; versi ini mengasumsikan satu
    periode aktif.
 
 ---

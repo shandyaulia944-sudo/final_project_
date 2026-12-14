@@ -31,7 +31,7 @@ Status: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai, `[-]` tidak berlaku
 
 ## Tahap 3 — Persiapan proyek Node.js (Hari 2)
 
-- [ ] 3.1 Buat branch Git baru sebelum mengubah apa pun.
+- [x] 3.1 Buat branch Git baru sebelum mengubah apa pun (`tahap4-backend`).
 - [x] 3.2 Siapkan folder `server/` (Express, TypeScript, `mysql2`, Zod, `bcrypt`, Vitest, Supertest) dan pertahankan `client/` (React + Vite).
 - [x] 3.3 Buat `.env.example` (tanpa nilai rahasia), database `gradpath` dan `gradpath_test` di MySQL 8.0.16+.
 
@@ -47,7 +47,7 @@ Rencana detail per file dan urutan eksekusi: `RENCANA-TAHAP4.md`.
 - [ ] 4.3b Tolak dan batalkan oleh mahasiswa (kuota tidak berubah).
 - [ ] 4.3c Pembatalan oleh Kaprodi (`terisi` -1, pembimbing nonaktif).
 - [ ] 4.4 Endpoint baca + seeder demo.
-- [ ] 4.4b Endpoint tulis: ajukan, setujui, tolak, batalkan.
+- [ ] 4.4b Endpoint tulis: ajukan, setujui, tolak, batalkan, dan ubah kuota (`PATCH /api/dosens/{id}/kuota`, Kaprodi; transaksi + kunci baris dosen, 409 `KUOTA_DI_BAWAH_TERISI` jika kuota baru di bawah `terisi`).
 - [ ] 4.5 Error middleware: 401/403/404/409/422.
 - [ ] 4.6 Login/logout/me, middleware peran, dan policy.
 

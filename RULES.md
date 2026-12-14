@@ -6,14 +6,15 @@ Sistem kuota & bimbingan tugas akhir (Tema 5, Final Project Vibe Coding).
 |---|---|
 | Versi dokumen | 2.0 (Node.js + MySQL) |
 | Tanggal | 2026-12-05 |
-| Status | Standar implementasi; belum menjadi bukti konkurensi |
+| Status | Standar implementasi; scaffold `server/` sudah ada, fitur dan test konkurensi belum |
 | Acuan | `REQUIREMENTS.md` dan `ARCHITECTURE.md` |
 | Berlaku untuk | Semua kode yang mengubah kuota, status pengajuan, atau pembimbing |
 
 Dokumen ini menetapkan aturan wajib saat implementasi. Dokumen ini **tidak**
-menyatakan bahwa masalah konkurensi sudah selesai. Belum ada service transaksi,
-endpoint, atau test otomatis konkurensi di repo. E-01 dan E-07 baru berstatus
-rancangan dan wajib lulus pengujian Tahap 6 sebelum ada klaim penyelesaian.
+menyatakan bahwa masalah konkurensi sudah selesai. Scaffold `server/` sudah ada,
+tetapi belum ada service transaksi, endpoint, atau test otomatis konkurensi di
+repo. E-01 dan E-07 baru berstatus rancangan dan wajib lulus pengujian Tahap 6
+sebelum ada klaim penyelesaian.
 
 ---
 
@@ -594,6 +595,25 @@ Skenario minimum:
   - jumlah pembimbing aktif tepat 5,
   - tidak ada data parsial dari request yang gagal.
 
+**Kontrol negatif E-01 — versi naif khusus test**
+
+- Tujuan: membuktikan test E-01 benar-benar mendeteksi race condition.
+- Versi naif sengaja memakai pola terlarang: baca `terisi` dengan `SELECT`
+  biasa, hitung `terisi + 1` di JavaScript, lalu simpan **tanpa kunci dan
+  tanpa syarat** `terisi < kuota`. Tidak boleh memakai transaksi terkunci,
+  `FOR UPDATE`, atau conditional update.
+- Kode naif hanya boleh berada di `tests/integration/helpers/` dan **tidak
+  boleh** diimpor oleh `src/`, dipasang ke route, atau dapat dipanggil dari
+  aplikasi. Test wajib memeriksa tidak ada import dari `src/` ke modul naif.
+- Paksa ketiga request menyelesaikan pembacaan sebelum ada yang menulis:
+  fase baca+hitung untuk ketiganya (`Promise.all`), tunggu selesai, baru fase
+  simpan untuk ketiganya.
+- Assert kontrol negatif: jumlah pembimbing aktif Dosen A **melebihi 5**
+  (harapan 7), bukan tepat 5. Ini membuktikan versi naif gagal dan versi
+  terkunci pada E-01 memang yang menjaga invariant.
+- Kontrol negatif hanya dijalankan terhadap `gradpath_test` dan tidak dihitung
+  sebagai bukti penyelesaian E-01.
+
 **E-07 — dosen dan Kaprodi memutuskan bersamaan**
 
 - Kombinasi: setujui–setujui, setujui–tolak, tolak–setujui, tolak–tolak.
@@ -658,9 +678,11 @@ Skenario minimum:
 Dokumen ini adalah **standar**, bukan bukti implementasi. Saat dokumen ini
 ditulis:
 
+- Scaffold `server/` (Express, TypeScript, `mysql2`, Zod, `bcrypt`, Vitest,
+  Supertest, `withTransaction`) sudah ada.
 - Belum ada service transaksi alokasi.
 - Belum ada endpoint REST.
-- Belum ada test konkurensi paralel.
+- Belum ada test konkurensi paralel, termasuk kontrol negatif E-01.
 - E-01 dan E-07 belum diimplementasikan dan belum diuji.
 - Belum ada test constraint database.
 

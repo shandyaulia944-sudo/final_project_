@@ -6,13 +6,15 @@ Sistem kuota & bimbingan tugas akhir (Tema 5, Final Project Vibe Coding).
 |---|---|
 | Versi dokumen | 2.0 (Node.js + MySQL) |
 | Tanggal | 2026-12-05 |
-| Status | Rancangan arsitektur; implementasi Node.js belum dimulai |
+| Status | Rancangan arsitektur; scaffold `server/` sudah ada, fitur dan test konkurensi belum |
 | Acuan | `REQUIREMENTS.md`, `TASKS.md`, skema SQL yang direncanakan |
 
 Dokumen ini merancang struktur, kontrak API, alur data, dan strategi penguncian.
 Dokumen ini **tidak** menyatakan bahwa masalah konkurensi sudah selesai.
-Skema, endpoint, transaksi alokasi, integrasi klien, dan uji konkurensi versi Node.js
-belum diimplementasikan dan belum diuji.
+Scaffold `server/` (Express 5, TypeScript strict, `mysql2`, Zod, `bcrypt`,
+Vitest, Supertest, `withTransaction`) **sudah ada**, tetapi fitur domain,
+migrasi, endpoint, transaksi alokasi, integrasi klien, dan uji konkurensi versi
+Node.js **belum diimplementasikan dan belum diuji**.
 
 ---
 
@@ -657,6 +659,7 @@ Observability:
 | 2.2 | ERD dan constraint pada dokumen | Selesai (dokumen ini). |
 | 2.3 | `RULES.md`: standar kode dan ACID | Selesai (`RULES.md`). |
 | 2.4 | Strategi kuota tertulis di `RULES.md` | Selesai (`RULES.md` bagian 2). |
+| 3.1 | Branch Git baru sebelum perubahan | Selesai (branch `tahap4-backend`). |
 | 3.2 | Scaffold `server/` (Express, TypeScript, mysql2, Zod, bcrypt, Vitest) | Selesai (`server/`). |
 | 3.3 | `.env.example` dan database `gradpath`/`gradpath_test` | Selesai (diverifikasi pada MySQL 8.0.30 lokal). |
 | 4.1 | Migrasi SQL dan `api_tokens` | Belum. |
@@ -695,8 +698,8 @@ Observability:
 
 ## 12. Pernyataan Status
 
-Dokumen ini adalah rancangan. Untuk versi Node.js belum ada skema, endpoint, service transaksi, integrasi klien,
-atau test konkurensi. Hasil uji dari implementasi lain tidak berlaku di sini. Karena itu:
+Dokumen ini adalah rancangan. Scaffold `server/` sudah ada, tetapi skema, endpoint, service transaksi, integrasi klien,
+dan test konkurensi **belum diimplementasikan**. Hasil uji dari implementasi lain tidak berlaku di sini. Karena itu:
 
 - Arsitektur ini **tidak** membuktikan bahwa kuota aman terhadap request
   bersamaan.
